@@ -1,0 +1,13 @@
+# private: settings, profile, job data, logs, secrets
+config.yaml
+profile.md
+data/
+logs/
+.env*
+*.db*
+# generated and editor files
+.venv/
+__pycache__/
+*.pyc
+.idea/
+.DS_Store

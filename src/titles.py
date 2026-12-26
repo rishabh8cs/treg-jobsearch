@@ -1,0 +1,10 @@
+"""The roles searched for, and the widened titles grouped under them."""
+ROLES = ["AI Engineer", "Applied AI Engineer", "AI Data Engineer", "Senior Data Engineer"]  # search order
+GROUPS = {
+    "AI Engineer": ["AI Engineer", "Applied AI Engineer", "GenAI", "LLM", "Agentic AI", "RAG", "AI Platform",
+                    "AI Backend", "Machine Learning Engineer"],
+    "AI Data Engineer": ["AI Data Engineer", "ML Data Engineer", "Data Engineer GenAI", "AI Data Platform"],
+    "Senior Data Engineer": ["Senior Data Engineer", "Data Engineer II", "Data Engineer III", "Big Data", "Spark",
+                             "Data Platform Engineer"],
+}
+TITLES = [title for titles in GROUPS.values() for title in titles]

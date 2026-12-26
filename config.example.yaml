@@ -1,0 +1,15 @@
+# Copy to config.yaml (ignored by git) and fill in your own values.
+cloudflare_account_id: "YOUR_ACCOUNT_ID"
+
+# Jobs bought from Hirebase per run, $0.00175 each. 0 turns it off.
+hirebase_limit: 50
+
+# The only message this project sends: the digest, to this one address.
+email:
+  from: jobs@your-domain.example
+  to: you@example.com
+
+# Company job boards, read free. ats and board come from the careers page URL.
+watchlist:
+  - {name: "Databricks", ats: greenhouse, board: databricks}
+  - {name: "Paytm", ats: lever, board: paytm}
