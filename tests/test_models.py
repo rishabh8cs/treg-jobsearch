@@ -62,7 +62,7 @@ class IngestTest(Base):
         self.assertEqual([(r["role"], r["role_rank"]) for r in self.rows()], [("Data Engineer", 3), ("AI Engineer", 0)])
 
 class OrderTest(Base):
-    def test_ai_roles_are_scored_and_fetched_before_ncr_or_older_data_jobs(self):
+    def test_gurugram_comes_before_an_ai_role_elsewhere(self):
         for sid, title, place in (("1", "Data Engineer", "Gurugram, India"), ("2", "AI Engineer", "Pune, India")):
             search.ingest(self.db, [{"source_id": sid, "title": title, "company": "Co" + sid, "location": place,
                                      "url": "u"}], "AI Engineer", 0)
@@ -72,9 +72,9 @@ class OrderTest(Base):
                 seen.append(params["jobId"])
                 return {"element": {"descriptionText": "Build things"}}
         score.fetch_details(self.db, Treg())
-        self.assertEqual(seen, ["2", "1"])
-        self.db.con.execute("update jobs set first_seen='2000-01-01' where source_id='1'")
-        self.assertEqual(score.score_pending(self.db, self.cf(clef_ok(), clef_ok()), "profile"), [2, 1])
+        self.assertEqual(seen, ["1", "2"])
+        self.db.con.execute("update jobs set first_seen='2026-12-24' where source_id='1'")
+        self.assertEqual(score.score_pending(self.db, self.cf(clef_ok(), clef_ok()), "profile"), [1, 2])
 
 class CloudflareTest(Base):
     def test_neurons_from_tokens(self):
@@ -127,7 +127,7 @@ class ScoreTest(Base):
 
     def test_stop_leaves_jobs_pending(self):
         self.job()
-        self.db.reserve("neurons", 4900, "earlier")
+        self.db.reserve("neurons", 1400, "earlier")
         self.assertEqual(score.score_pending(self.db, self.cf(), PROFILE), [])
         self.assertEqual(self.rows()[0]["status"], "pending")
 

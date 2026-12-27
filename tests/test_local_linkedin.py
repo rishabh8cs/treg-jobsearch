@@ -1,9 +1,10 @@
+import inspect
 import json
 import subprocess
 import unittest
 from datetime import datetime, timezone
 
-from src import expiry, local_linkedin, run_daily, score, search
+from src import expiry, local_linkedin, normalize, run_daily, score, search, titles
 from src.db import Db
 
 NOW = datetime(2026, 12, 26, 10, 0, tzinfo=timezone.utc)
@@ -121,6 +122,64 @@ class PipelineTest(unittest.TestCase):
         local, _ = free(BLOCKED)
         score.fetch_details(self.db, Treg(), free=local)
         self.assertEqual(self.db.con.execute("select description from jobs").fetchone()[0], "Paid text")
+
+class ExtraSearchTest(unittest.TestCase):
+    def setUp(self):
+        self.db = Db(":memory:", lambda: NOW)
+
+    def rows(self):
+        return [dict(r) for r in self.db.con.execute("select * from jobs order by id")]
+
+    def test_extra_terms_read_one_page_and_never_use_treg(self):
+        local, tool = free(*[page(*range(100, 110))] * 30)
+        treg = Treg()
+        run_daily.extra_searches(self.db, local)
+        self.assertEqual(len(tool.commands), 2 * len(titles.EXTRA_SEARCHES))
+        self.assertEqual({c[c.index("--page") + 1] for c in tool.commands}, {"1"})
+        self.assertEqual(treg.calls, [])
+        self.assertIn("Kafka Engineer", [c[c.index("--query") + 1] for c in tool.commands])
+
+    def test_extra_terms_are_skipped_without_the_free_tool_or_after_a_block(self):
+        self.assertEqual(run_daily.extra_searches(self.db, None), (0, 0))
+        local, tool = free(BLOCKED)
+        self.assertEqual(run_daily.extra_searches(self.db, local), (0, 0))
+        self.assertEqual(len(tool.commands), 1)
+
+    def test_every_extra_term_counts_towards_one_of_the_roles(self):
+        self.assertLessEqual(set(titles.EXTRA_SEARCHES.values()), set(titles.ROLES))
+        self.assertEqual(normalize.role("Senior Kafka Engineer"), "Data Engineer")
+
+class MatchingTitlesFirstTest(unittest.TestCase):
+    def setUp(self):
+        self.db = Db(":memory:", lambda: NOW)
+        for sid, title in (("1", "Member of Technical Staff"), ("2", "Data Engineer")):
+            search.ingest(self.db, [{"source_id": sid, "title": title, "company": "Co" + sid,
+                                     "location": "Noida, India", "url": "u"}], "AI Engineer", 0)
+
+    def test_details_go_to_matching_titles_before_other_titles(self):
+        seen = []
+        class Treg:
+            def call(self, tool, params=None, body=None):
+                seen.append(params["jobId"])
+                return {"element": {"descriptionText": "Build things"}}
+        score.fetch_details(self.db, Treg(), limit=1)
+        self.assertEqual(seen, ["2"])
+
+    def test_scores_go_to_matching_titles_before_other_titles(self):
+        self.db.con.execute("update jobs set status='pending', description='d'")
+        order = []
+        def ask(cf, profile, job, holdback=0):
+            order.append(job["source_id"])
+            return 1.0, 1.0
+        real, score.ask = score.ask, ask
+        try:
+            score.score_pending(self.db, None, "profile")
+        finally:
+            score.ask = real
+        self.assertEqual(order, ["2", "1"])
+
+    def test_a_hundred_descriptions_are_fetched_per_run(self):
+        self.assertEqual(inspect.signature(score.fetch_details).parameters["limit"].default, 100)
 
 class SettingsTest(unittest.TestCase):
     def test_no_setting_or_a_missing_file_means_treg_only(self):

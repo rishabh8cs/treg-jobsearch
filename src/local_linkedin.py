@@ -40,16 +40,16 @@ class LocalLinkedin:
         LOG.warning("free tool turned off for this run: %s", reason)
         return None
 
-    def search(self, role, location):
-        """Rows of (id, title, company, location, url) from the last week, or None."""
+    def search(self, role, location, pages=PAGES):
+        """Rows of (id, title, company, location, url, date) from the last few days, or None."""
         rows = {}
-        for page in range(1, PAGES + 1):
-            answer = self.run("search", "--query", role, "--location", location, "--jobage", "7", "--page", str(page))
+        for page in range(1, pages + 1):
+            answer = self.run("search", "--query", role, "--location", location, "--jobage", str(filters.MAX_AGE_DAYS), "--page", str(page))
             if answer is None:
                 return None
             cards = answer.get("results") or []
             for c in cards:
-                rows.setdefault(c.get("id"), tuple(c.get(k) for k in ("id", "title", "company", "location", "url")))
+                rows.setdefault(c.get("id"), tuple(c.get(k) for k in ("id", "title", "company", "location", "url", "date")))
             if len(cards) < PAGE_SIZE:
                 break
         return list(rows.values()) or None

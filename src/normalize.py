@@ -25,7 +25,7 @@ def role(title):
         singular = {"engineer" if w in ("engineers", "engineering") else w for w in have}
         if any(words(t) <= singular for t in GROUPS["AI Data Engineer"]):
             return "AI Data Engineer"
-    if re.search(DATA_ENGINEER, plain) or any(words(t) <= have for t in ("Big Data", "Spark", "Data Platform Engineer")):
+    if re.search(DATA_ENGINEER, plain) or any(words(t) <= have for t in ("Big Data", "Spark", "Data Platform Engineer", "Kafka Engineer")):
         return "Data Engineer"
     if any(words(t) <= have for t in GROUPS["AI Engineer"]):
         return "AI Engineer"
@@ -56,11 +56,11 @@ def upsert(db, job):
     if old is None:
         db.con.execute(
             "insert into jobs(source,source_id,board,link_rank,dedupe_key,role,role_rank,title,company,location,city,ncr,"
-            "url,description,status,reject_reason,first_seen,last_checked) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "url,description,status,reject_reason,first_seen,last_checked,posted_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (job["source"], job["source_id"], job["board"], rank, key(job), job["role"], ROLES.index(job["role"]),
              job["title"], job["company"], job["location"], filters.city(job["location"]),
              filters.is_ncr(job["location"]), job["url"], job["description"],
-             "rejected" if job["reason"] else "pending", job["reason"], db.now(), db.now()))
+             "rejected" if job["reason"] else "pending", job["reason"], db.now(), db.now(), job.get("posted")))
         return True
     reopen = old["expired_at"] and job["source"] != "linkedin"  # it is listed again
     if reopen:

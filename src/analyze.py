@@ -1,7 +1,7 @@
 """Llama explains the top jobs. It has no way to write a score."""
 import json
 
-from src import log
+from src import filters, log
 from src.cloudflare import LLAMA, CfError
 from src.db import BudgetExceeded
 
@@ -49,6 +49,7 @@ def top_jobs(db):
     jobs = db.con.execute("select * from jobs where status='scored' and expired_at is null"
                           " and substr(scored_at,1,10)=? order by role_rank, match_score desc, ai_score desc, id",
                           (today,)).fetchall()
+    jobs = sorted(jobs, key=lambda job: (job["role_rank"], filters.tier(job["location"])))
     picked, count = [], {}
     for job in jobs:
         count[job["role"]] = count.get(job["role"], 0) + 1

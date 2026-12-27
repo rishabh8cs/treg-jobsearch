@@ -4,6 +4,9 @@ import re
 import subprocess
 from urllib.parse import urlsplit
 
+from src import filters
+from src.db import NEURON_DAY
+
 def safe(text):
     return " ".join(re.sub(r"[\[\]<>()`*_#|!]", " ", str(text)).split())
 
@@ -13,6 +16,11 @@ def link(url):
         return url
     return "no link"
 
+def is_ml(title):
+    """An ML job by its title. Data engineering titles that mention ML are not."""
+    plain = " ".join(re.findall(r"[a-z0-9]+", (title or "").lower()))
+    return bool(re.search(r"\b(ml|mle|mlops|machine learning)\b", plain)) and not re.search(r"\bdata (ml )?engineer", plain)
+
 def render(db, date, problems, expired, sources=None):
     lines = [f"# Jobs for {date}", ""]
     lines += [f"**Problem:** {safe(p)}" for p in problems]
@@ -20,11 +28,13 @@ def render(db, date, problems, expired, sources=None):
                           " where status='scored' and expired_at is null and substr(scored_at,1,10)=?"
                           " order by role_rank, match_score desc, ai_score desc", (db.day("neurons"),)).fetchall()
     role = None
-    for job in jobs:
-        if job["role"] != role:
-            role = job["role"]
+    # Gurugram, then NCR, then elsewhere; ML after all of them. Within a place the role order stays.
+    for job in sorted(jobs, key=lambda job: (is_ml(job["title"]), filters.tier(job["location"]))):
+        heading = "ML roles" if is_ml(job["title"]) else filters.TIERS[filters.tier(job["location"])]
+        if heading != role:
+            role = heading
             lines += ["", f"## {role}"]
-        lines.append(f"- **{safe(job['title'])}**, {safe(job['company'])}, {safe(job['location'])}"
+        lines.append(f"- #{job['id']} **{safe(job['title'])}**, {safe(job['company'])}, {safe(job['location'])}"
                      f"{' (NCR)' if job['ncr'] else ''}: match {job['match_score']:.1f},"
                      f" AI transition {job['ai_score']:.1f}, via {job['source']}. Apply: {link(job['url'])}")
         data = json.loads(job["data"]) if job["data"] else {}
@@ -47,7 +57,7 @@ def render(db, date, problems, expired, sources=None):
     lines += ["", "## Run", f"- Waiting for next run: {waiting}"]
     lines += [f"- Rejected, {safe(reason)}: {count}" for reason, count in rejected]
     lines += [f"- Treg today: ${db.spent('treg') / 1e6:.4f}, this month: ${db.spent('treg', month=True) / 1e6:.4f}",
-              f"- Neurons today: {db.spent('neurons'):.0f} of 9000"]
+              f"- Neurons today: {db.spent('neurons'):.0f} of {NEURON_DAY}"]
     return "\n".join(lines) + "\n"
 
 def notify(message):

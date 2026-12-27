@@ -257,7 +257,7 @@ class HirebaseTest(Base):
         fake = self.fake(ncr)
         self.assertEqual(hirebase.collect(self.db, Treg(self.db, "t", fake), 10), (4, 4))
         first, second = [c[2] for c in fake.calls[:2]]
-        self.assertEqual((first["limit"], second["limit"], first["days_ago"]), (10, 7, 7))
+        self.assertEqual((first["limit"], second["limit"], first["days_ago"]), (10, 7, 3))
         self.assertEqual(first["exclude_job_board"], ["linkedin"])
         self.assertEqual(first["return_raw_description"], "true")
         self.assertNotIn("ingested_after", first)

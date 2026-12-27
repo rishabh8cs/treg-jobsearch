@@ -26,7 +26,7 @@ def parse(row):
               or (None if description else "no description available"))
     fallback = "Data Engineer" if "data" in normalize.words(title) else "AI Engineer"
     return {"source": "hirebase", "source_id": row.get("_id"), "board": "", "role": role or fallback, "title": title,
-            "company": company, "location": place, "url": row.get("application_link"),
+            "company": company, "location": place, "url": row.get("application_link"), "posted": filters.posted(row),
             "description": description, "reason": reason}
 
 def collect(db, treg, limit):
@@ -42,7 +42,7 @@ def collect(db, treg, limit):
                     "return_raw_description": "true"}
             since = (db.get(f"hirebase_since_{tier}_{name}") or db.get(f"hirebase_since_{name}")
                      or db.get("hirebase_since"))
-            body.update({"ingested_after": since} if since else {"days_ago": 7})
+            body.update({"ingested_after": since} if since else {"days_ago": filters.MAX_AGE_DAYS})
             answer = treg.call("hirebase.jobs.search", body=body)
             rows = answer.get("jobs") or []
             for row in rows:

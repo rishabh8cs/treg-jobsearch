@@ -8,6 +8,11 @@ LOCATIONS = ["Gurugram, Haryana, India", "India"]
 
 LOG = log.get("search")
 
+def as_jobs(rows):
+    """(id, title, company, location, url) rows as jobs; ones without an id, title or company are dropped."""
+    keys = ("source_id", "title", "company", "location", "url", "posted")
+    return [dict(zip(keys, (str(v or "") for v in row))) for row in rows if row[0] and row[1] and row[2]]
+
 def find(treg, role, location, free=None):
     db = getattr(treg, "db", None)
     before, used = db.spent("treg") if db else 0, "free"
@@ -17,7 +22,7 @@ def find(treg, role, location, free=None):
         try:
             answer = treg.call("crawl4ai.linkedin.search.jobs",
                                body={"query": role, "location": location, "posted": "week", "limit": 25})
-            rows = [(r.get("job_id"), r.get("title"), r.get("company"), r.get("location"), r.get("url"))
+            rows = [(r.get("job_id"), r.get("title"), r.get("company"), r.get("location"), r.get("url"), filters.posted(r))
                     for r in answer.get("rows") or []]
         except TregError as e:
             if e.status not in (424, 429) and not (e.status or 0) >= 500:
@@ -27,10 +32,10 @@ def find(treg, role, location, free=None):
             answer = treg.call("harvestapi.linkedin.search.jobs",
                                params={"search": role, "location": location, "postedLimit": "week"})
             rows = [(r.get("id"), r.get("title"), (r.get("company") or {}).get("name"),
-                     (r.get("location") or {}).get("linkedinText"), r.get("url"))
+                     (r.get("location") or {}).get("linkedinText"), r.get("url"),
+                     filters.posted(r))
                     for r in answer.get("elements") or []]
-    keys = ("source_id", "title", "company", "location", "url")
-    found = [dict(zip(keys, (str(v or "") for v in row))) for row in rows if row[0] and row[1] and row[2]]
+    found = as_jobs(rows)
     LOG.info("%s %s @ %s: found %d, cost $%.4f", used, role, location.split(",")[0], len(found),
              ((db.spent("treg") if db else 0) - before) / 1e6)
     return found
@@ -47,10 +52,10 @@ def ingest(db, found, role, rank):
         found_as = normalize.role(job["title"]) or role
         added += db.con.execute(
             "insert or ignore into jobs(source_id,dedupe_key,role,role_rank,title,company,location,city,ncr,url,"
-            "status,reject_reason,first_seen,last_checked) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "status,reject_reason,first_seen,last_checked,posted_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (job["source_id"], filters.dedupe_key(job["company"], job["title"], job["location"]), found_as,
              ROLES.index(found_as) if found_as != role else rank,
              job["title"], job["company"], job["location"], filters.city(job["location"]),
              filters.is_ncr(job["location"]), job["url"], "rejected" if reason else "new", reason,
-             db.now(), db.now())).rowcount
+             db.now(), db.now(), job.get("posted") or None)).rowcount
     return added
