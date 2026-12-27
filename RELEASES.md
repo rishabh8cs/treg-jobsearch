@@ -40,12 +40,16 @@ Commit by commit, newest first. `main` is at `da78ed0`; later commits are on `fr
 
 ## Related: resume tailoring (`ai-job-search` repository)
 
+### 46d46bd (2026-12-27): README
+- Describes how `/tailor` works.
+- Pushed on branch `add-tailor-command`.
+
 ### b9dc2df (2026-12-27): Script-based tailoring
 - `tools/tailor.py` and the `tailor <number>` terminal command: Python does the loading, checks and PDF, Claude only rewrites and reviews.
 - `/tailor` runs that script. README lists it.
 - Also saves the profile, CV variants, cover letters, contacts list and LinkedIn search skill.
-- Committed on branch `add-tailor-command`, not pushed.
+- Pushed on branch `add-tailor-command`.
 
 ### 532c583 (2026-12-27): `/tailor` command
 - First version of `/tailor <job number>`, using the full `/apply` steps.
-- Committed on branch `add-tailor-command`, not pushed.
+- Pushed on branch `add-tailor-command`.
