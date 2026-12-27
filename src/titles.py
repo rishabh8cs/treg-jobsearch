@@ -8,3 +8,14 @@ GROUPS = {
                              "Data Platform Engineer"],
 }
 TITLES = [title for titles in GROUPS.values() for title in titles]
+# LinkedIn terms searched with the free tool only, and the role each one counts towards
+EXTRA_SEARCHES = {
+    "GenAI Engineer": "AI Engineer",
+    "RAG": "AI Engineer",
+    "PySpark Data Engineer": "Data Engineer",
+    "Lead Data Engineer": "Data Engineer",
+    "Staff Data Engineer": "Data Engineer",
+    "Data Platform Engineer": "Data Engineer",
+    "Big Data Engineer": "Data Engineer",
+    "Kafka Engineer": "Data Engineer",
+}

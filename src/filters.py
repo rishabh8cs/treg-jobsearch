@@ -1,5 +1,10 @@
 """India check, dedupe key and service-firm rules. No network."""
 import re
+from datetime import datetime, timezone
+
+MAX_AGE_DAYS = 3
+DATE_FIELDS = ("first_published", "createdAt", "publishedAt", "releasedDate", "published_on", "date_posted",
+               "postedDate", "posted_date", "date")
 
 ALIASES = {"gurgaon": "gurugram", "bangalore": "bengaluru", "new delhi": "delhi", "bombay": "mumbai"}
 NCR = ("gurugram", "gurgaon", "delhi", "noida", "faridabad", "ghaziabad", "national capital region", " ncr")
@@ -24,6 +29,14 @@ SUFFIXES = r"\b(pvt|private|limited|ltd|inc|llc|llp|technologies|india)\b"
 
 def clean(text):
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", (text or "").lower()).split())
+
+def posted(row):
+    """The posting date of a source row as YYYY-MM-DD, or None."""
+    value = next((row.get(f) for f in DATE_FIELDS if row.get(f)), None)
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value / 1000, timezone.utc).date().isoformat()
+    found = re.match(r"\d{4}-\d{2}-\d{2}", str(value or ""))
+    return found.group(0) if found else None
 
 def city(location):
     first = (location or "").split(",")[0].strip().lower()

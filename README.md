@@ -95,7 +95,7 @@ An email with the digest, the same file on your Mac, and a notification. The dig
 
 A failed source is logged and the others still run.
 
-Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. This is also the priority order; Gurgaon/NCR comes first within each role. Hirebase and company boards also match related titles such as LLM, RAG, GenAI and Data Platform Engineer.
+Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. With the free LinkedIn tool, extra terms (GenAI, RAG, PySpark, Lead, Staff, Data Platform, Big Data, Kafka) are searched too, one page each. Jobs with a matching title are fetched and scored first. Jobs posted more than 3 days ago are left out (`MAX_AGE_DAYS`); without a date, the day first seen counts. Jobs with ML in the title are listed last in the digest. This is also the priority order; Gurgaon/NCR comes first within each role. Hirebase and company boards also match related titles such as LLM, RAG, GenAI and Data Platform Engineer.
 
 ## Usage
 

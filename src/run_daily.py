@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timezone
 
 from src import (analyze, boards, config, counts, digest, expiry, hirebase, local_linkedin, log, mailer, profile,
-                 score, search)
+                 score, search, titles)
 from src.cloudflare import Cloudflare
 from src.db import IST, NEURON_DAY, TREG_DAY, TREG_MONTH, BudgetExceeded, Db
 from src.net import transport
@@ -30,6 +30,20 @@ def report_spend(db):
 def switched(free):
     return [f"LinkedIn switched to paid Treg: {free.off}"] if free and free.off else []
 
+def extra_searches(db, free):
+    """One page per extra term, free tool only: it is not worth paying Treg for. Returns (found, new)."""
+    found_total, added = 0, 0
+    for term, role in titles.EXTRA_SEARCHES.items():
+        for location in search.LOCATIONS:
+            rows = free.search(term, location, pages=1) if free else None
+            if rows is None:
+                continue
+            found = search.as_jobs(rows)
+            found_total += len(found)
+            added += search.ingest(db, found, role, search.ROLES.index(role))
+            SEARCH.info("free %s @ %s: found %d", term, location.split(",")[0], len(found))
+    return found_total, added
+
 def linkedin(db, treg, problems, free=None):
     found_total, added = 0, 0
     for rank, role in enumerate(search.ROLES):
@@ -43,8 +57,9 @@ def linkedin(db, treg, problems, free=None):
                     raise
                 SEARCH.warning("source failed for %s @ %s: %s", role, location.split(",")[0], e)
                 problems.append(f"Treg search failed for {role}: {e}")
+    found, new = extra_searches(db, free)
     score.fetch_details(db, treg, free=free)
-    return found_total, added
+    return found_total + found, added + new
 
 def collect(db, treg, settings, which):
     """Run each source; one failing does not stop the next. Returns (problems, expired, stats per source)."""

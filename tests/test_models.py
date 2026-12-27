@@ -73,7 +73,7 @@ class OrderTest(Base):
                 return {"element": {"descriptionText": "Build things"}}
         score.fetch_details(self.db, Treg())
         self.assertEqual(seen, ["2", "1"])
-        self.db.con.execute("update jobs set first_seen='2000-01-01' where source_id='1'")
+        self.db.con.execute("update jobs set first_seen='2026-12-24' where source_id='1'")
         self.assertEqual(score.score_pending(self.db, self.cf(clef_ok(), clef_ok()), "profile"), [2, 1])
 
 class CloudflareTest(Base):
@@ -127,7 +127,7 @@ class ScoreTest(Base):
 
     def test_stop_leaves_jobs_pending(self):
         self.job()
-        self.db.reserve("neurons", 4900, "earlier")
+        self.db.reserve("neurons", 1400, "earlier")
         self.assertEqual(score.score_pending(self.db, self.cf(), PROFILE), [])
         self.assertEqual(self.rows()[0]["status"], "pending")
 

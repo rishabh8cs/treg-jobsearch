@@ -3,7 +3,7 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
-TREG_DAY, TREG_MONTH, NEURON_DAY = 250_000, 5_000_000, 9_000  # micro-USD, micro-USD, neurons
+TREG_DAY, TREG_MONTH, NEURON_DAY = 250_000, 5_000_000, 3_500  # micro-USD, micro-USD, neurons
 
 SCHEMA = """
 create table if not exists jobs(
@@ -27,7 +27,7 @@ class Db:
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
         have = {r[1] for r in self.con.execute("pragma table_info(jobs)")}
-        for column in ("source text default 'linkedin'", "board text default ''", "link_rank int default 2"):
+        for column in ("source text default 'linkedin'", "board text default ''", "link_rank int default 2", "posted_at text"):
             if column.split()[0] not in have:
                 self.con.execute(f"alter table jobs add column {column}")
         self.clock = clock

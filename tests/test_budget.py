@@ -1,6 +1,7 @@
 import unittest, json
 from datetime import datetime, timezone
-from src.db import Db, BudgetExceeded
+from src.db import Db, BudgetExceeded, NEURON_DAY
+from src import score
 from src.treg import Treg, TregError
 
 NOW = datetime(2026, 12, 26, 20, 0, tzinfo=timezone.utc)  # 01:30 IST on the 27th
@@ -32,12 +33,16 @@ class BudgetTest(unittest.TestCase):
 
     def test_neuron_stop_and_holdback(self):
         db = Db(":memory:", clock=lambda: NOW)
-        db.reserve("neurons", 4800, "a")
+        db.reserve("neurons", 1300, "a")
         with self.assertRaises(BudgetExceeded):
-            db.reserve("neurons", 200, "b", holdback=4100)
-        db.reserve("neurons", 4200, "c")
+            db.reserve("neurons", 200, "b", holdback=2100)
+        db.reserve("neurons", 2200, "c")
         with self.assertRaises(BudgetExceeded):
             db.reserve("neurons", 1, "d")
+
+    def test_neuron_limit_leaves_room_to_score_after_the_analysis_holdback(self):
+        self.assertEqual(NEURON_DAY, 3_500)
+        self.assertEqual(score.LLAMA_HOLDBACK, 2_100)
 
 class TregTest(unittest.TestCase):
     def make(self, responses, **kw):

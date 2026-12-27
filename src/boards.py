@@ -75,6 +75,7 @@ def read(db, treg, entry, answer):
             continue
         job = {"source": "board", "source_id": job_id, "board": ref, "role": role, "title": title,
                "company": entry["name"], "location": place, "url": url, "description": description,
+               "posted": filters.posted(row),
                "reason": filters.service_reason(entry["name"])}
         if ats == "workable" and normalize.key(job) in live:
             continue  # Workable lists a job once per location
