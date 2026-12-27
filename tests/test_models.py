@@ -37,7 +37,7 @@ class Base(unittest.TestCase):
         return Cloudflare(self.db, "tok", "acct", transport)
 
     def job(self, sid="1", role="AI Engineer", company="Acme", status="pending"):
-        search.ingest(self.db, [{"source_id": sid, "title": "AI Engineer " + sid, "company": company,
+        search.ingest(self.db, [{"source_id": sid, "title": role + " " + sid, "company": company,
                                  "location": "Gurugram, India", "url": "https://www.linkedin.com/jobs/view/" + sid}], role, 0)
         self.db.con.execute("update jobs set status=?, description='Build things' where source_id=? and status='new'", (status, sid))
 
@@ -53,6 +53,28 @@ class IngestTest(Base):
         self.assertEqual([r["status"] for r in self.rows()], ["rejected", "rejected"])
         self.assertIn("service", self.rows()[0]["reject_reason"])
         self.assertEqual(self.rows()[1]["reject_reason"], "not in India")
+
+    def test_role_comes_from_the_title_and_falls_back_to_the_query(self):
+        found = [{"source_id": "1", "title": "Data Engineer", "company": "Acme", "location": "India", "url": "u"},
+                 {"source_id": "2", "title": "Member of Technical Staff", "company": "Acme", "location": "India",
+                  "url": "u"}]
+        search.ingest(self.db, found, "AI Engineer", 0)
+        self.assertEqual([(r["role"], r["role_rank"]) for r in self.rows()], [("Data Engineer", 3), ("AI Engineer", 0)])
+
+class OrderTest(Base):
+    def test_ai_roles_are_scored_and_fetched_before_ncr_or_older_data_jobs(self):
+        for sid, title, place in (("1", "Data Engineer", "Gurugram, India"), ("2", "AI Engineer", "Pune, India")):
+            search.ingest(self.db, [{"source_id": sid, "title": title, "company": "Co" + sid, "location": place,
+                                     "url": "u"}], "AI Engineer", 0)
+        seen = []
+        class Treg:
+            def call(self, tool, params=None, body=None):
+                seen.append(params["jobId"])
+                return {"element": {"descriptionText": "Build things"}}
+        score.fetch_details(self.db, Treg())
+        self.assertEqual(seen, ["2", "1"])
+        self.db.con.execute("update jobs set first_seen='2000-01-01' where source_id='1'")
+        self.assertEqual(score.score_pending(self.db, self.cf(clef_ok(), clef_ok()), "profile"), [2, 1])
 
 class CloudflareTest(Base):
     def test_neurons_from_tokens(self):

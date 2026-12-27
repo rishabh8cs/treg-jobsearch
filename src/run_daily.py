@@ -4,7 +4,8 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from src import (analyze, boards, config, counts, digest, expiry, hirebase, log, mailer, profile, score, search)
+from src import (analyze, boards, config, counts, digest, expiry, hirebase, local_linkedin, log, mailer, profile,
+                 score, search)
 from src.cloudflare import Cloudflare
 from src.db import IST, NEURON_DAY, TREG_DAY, TREG_MONTH, BudgetExceeded, Db
 from src.net import transport
@@ -26,12 +27,15 @@ def report_spend(db):
         if used >= 0.8 * cap:
             SPEND.warning("%s cap is close: %d%% used", name, 100 * used / cap)
 
-def linkedin(db, treg, problems):
+def switched(free):
+    return [f"LinkedIn switched to paid Treg: {free.off}"] if free and free.off else []
+
+def linkedin(db, treg, problems, free=None):
     found_total, added = 0, 0
     for rank, role in enumerate(search.ROLES):
         for location in search.LOCATIONS:
             try:
-                found = search.find(treg, role, location)
+                found = search.find(treg, role, location, free=free)
                 found_total += len(found)
                 added += search.ingest(db, found, role, rank)
             except TregError as e:
@@ -39,19 +43,20 @@ def linkedin(db, treg, problems):
                     raise
                 SEARCH.warning("source failed for %s @ %s: %s", role, location.split(",")[0], e)
                 problems.append(f"Treg search failed for {role}: {e}")
-    score.fetch_details(db, treg)
+    score.fetch_details(db, treg, free=free)
     return found_total, added
 
 def collect(db, treg, settings, which):
     """Run each source; one failing does not stop the next. Returns (problems, expired, stats per source)."""
     problems, expired, stats = [], [], {}
     steps = []
+    free = local_linkedin.load(settings) if which == "all" else None
     if settings.get("watchlist"):
         steps.append(("watchlist", lambda: boards.collect(db, treg, settings["watchlist"])))
     if settings.get("hirebase_limit"):
         steps.append(("hirebase", lambda: hirebase.collect(db, treg, settings["hirebase_limit"])))
     if which == "all":
-        steps.append(("linkedin", lambda: linkedin(db, treg, problems)))
+        steps.append(("linkedin", lambda: linkedin(db, treg, problems, free)))
     try:
         for name, step in steps:
             before = db.spent("treg")
@@ -67,7 +72,7 @@ def collect(db, treg, settings, which):
                     raise
                 SEARCH.warning("source failed: %s: %s", name, e)
                 problems.append(f"{name} failed: {e}")
-        for name, check in (("linkedin", (lambda: expiry.recheck(db, treg)) if which == "all" else None),
+        for name, check in (("linkedin", (lambda: expiry.recheck(db, treg, free=free)) if which == "all" else None),
                             ("hirebase", lambda: hirebase.expire(db, treg))):
             try:
                 expired += check() if check else []
@@ -79,6 +84,7 @@ def collect(db, treg, settings, which):
     except TregError as e:
         SEARCH.warning("Treg refused the run, sources skipped: %s", e)
         problems.append(f"Treg refused the run, check the treg-agent-token Keychain item: {e}")
+    problems += switched(free)
     return problems, expired, stats
 
 def dry_run(root, clock, secrets, treg_transport):

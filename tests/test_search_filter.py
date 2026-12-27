@@ -12,6 +12,11 @@ class FilterTest(unittest.TestCase):
         for bad in ("Indianapolis, Indiana, United States", "Delhi, NY", "London", ""):
             self.assertFalse(filters.is_india(bad), bad)
 
+    def test_greater_area_names_are_in_india(self):
+        for place in ("Greater Hyderabad Area", "Greater Bengaluru Area", "Greater Delhi Area"):
+            self.assertTrue(filters.is_india(place), place)
+        self.assertFalse(filters.is_india("Greater London Area"))
+
     def test_ncr(self):
         for loc in ("Gurgaon, India", "Noida", "New Delhi, Delhi, India", "Greater Delhi Area"):
             self.assertTrue(filters.is_ncr(loc), loc)
@@ -44,7 +49,7 @@ class Stub:
 
 class SearchTest(unittest.TestCase):
     def test_order(self):
-        self.assertEqual(search.ROLES, ["AI Engineer", "Applied AI Engineer", "AI Data Engineer", "Senior Data Engineer"])
+        self.assertEqual(search.ROLES, ["AI Engineer", "Applied AI Engineer", "AI Data Engineer", "Data Engineer"])
         self.assertIn("Gurugram", search.LOCATIONS[0])
 
     def test_primary_rows(self):

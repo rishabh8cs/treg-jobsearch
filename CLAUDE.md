@@ -11,8 +11,9 @@ Flags: `--sources new` skips LinkedIn; `--treg-limit 0.10` is a hard stop for on
 - Analysis: `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, top 5 new jobs per role, after scoring. Missing skills, transferable skills, fit, interview gaps. Invalid JSON: retry once, then skip. It never changes scores.
 - Cloudflare token: env `CLOUDFLARE_AUTH_TOKEN`, then Keychain `cloudflare-ai-token`. Account ID: env `CLOUDFLARE_ACCOUNT_ID`, then `config.yaml`.
 - Both models count toward one stop of 9,000 neurons per UTC day. Unscored jobs wait for the next run.
-- Sources: LinkedIn (four roles), Hirebase (paid, widened titles, NCR first, only jobs newer than the last run), company boards in the watchlist (free routes only). No iCIMS, Jobvite or JazzHR.
-- Search order: AI Engineer, Applied AI Engineer, AI Data Engineer, Senior Data Engineer. India only; Gurgaon/NCR first.
+- LinkedIn: `vendor/linkedin-search` (free, needs bun, set by `linkedin_free` in `config.yaml`) for search and job details; Treg when it gives no usable answer. After its first failure it stays off for the run. It reads LinkedIn from this machine, against LinkedIn's terms: keep the volume as it is.
+- Sources: LinkedIn (four roles), Hirebase (paid, widened titles, AI titles bought before data titles, NCR first within each, only jobs newer than the last run), company boards in the watchlist (free routes only). No iCIMS, Jobvite or JazzHR.
+- Search order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. India only. Priority is this role order, then Gurgaon/NCR.
 - Dedupe on company + title + city. Keep rejected jobs with reasons. Skip service and consulting firms.
 - Score match and AI career transition value separately. Read skills from `profile.md`; never overstate AI experience.
 - Mark expired jobs. Write `data/digest-DATE_HHMM.md`, email it and show a Mac notification.

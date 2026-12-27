@@ -16,6 +16,7 @@ TOOLS = {
     "hirebase.jobs.search": ("POST", None),  # priced per job: the cap follows the limit
     "hirebase.jobs.expired": ("GET", 0),
     "treg.companies.jobs": ("POST", 0),
+    "workable.account.jobs": ("GET", 0),
     "greenhouse.companies.jobs.detail": ("GET", 0),
     "lever.postings.get": ("GET", 0),
     "smartrecruiters.company.posting": ("GET", 0),

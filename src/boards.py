@@ -20,6 +20,14 @@ def lever_text(row):
 def parse(ats, row):
     """(id, title, location or None, url, description or None) from a listing row."""
     job_id = str(row.get("id") or "")
+    if ats == "workable":
+        # The country must say India: several Indian city names exist elsewhere too.
+        spots = [x for x in row.get("locations") or [] if x.get("countryCode") == "IN"]
+        if row.get("country") == "India":
+            spots.insert(0, row)
+        place = (normalize.india(spots[0].get("city")) or "India") if spots else None
+        return (str(row.get("shortcode") or ""), row.get("title"), place, row.get("url"),
+                normalize.text(row.get("description")))
     if ats == "greenhouse":
         return job_id, row.get("title"), normalize.india((row.get("location") or {}).get("name")), row.get("absolute_url"), None
     if ats == "lever":
@@ -55,7 +63,7 @@ def read(db, treg, entry, answer):
     rows = output.get("jobs") or []
     ref, found, new, listed, live = f"{ats}:{board}", 0, 0, set(), {}
     total = output.get("count") or 0
-    cut_off = ats not in ("greenhouse", "ashby") and (len(rows) >= PAGE or total > len(rows))
+    cut_off = ats not in ("greenhouse", "ashby", "workable") and (len(rows) >= PAGE or total > len(rows))
     if cut_off:
         LOG.warning("%s: listing cut off at %d of %s, the rest are not searched", entry["name"], len(rows),
                     total or "unknown")
@@ -68,6 +76,8 @@ def read(db, treg, entry, answer):
         job = {"source": "board", "source_id": job_id, "board": ref, "role": role, "title": title,
                "company": entry["name"], "location": place, "url": url, "description": description,
                "reason": filters.service_reason(entry["name"])}
+        if ats == "workable" and normalize.key(job) in live:
+            continue  # Workable lists a job once per location
         live[normalize.key(job)] = job
         old = normalize.find(db, job)
         if old is None or old["status"] == "new" or old["link_rank"] > 0:
@@ -110,10 +120,24 @@ def expire(db, treg, ats, board, listed, live, whole, name):
                     continue
         db.con.execute("update jobs set expired_at=?, last_checked=? where id=?", (db.now(), db.now(), job["id"]))
 
+def listings(treg, watchlist):
+    """(entry, answer or TregError) per company. Workable's routed rows carry no description, so ask it directly."""
+    routed = [e for e in watchlist if e["ats"] != "workable"]
+    bodies = [{"ats": e["ats"], "board": e["board"], "limit": PAGE} for e in routed]
+    if routed:
+        yield from zip(routed, treg.call_free_many("treg.companies.jobs", bodies))
+    for entry in watchlist:
+        if entry["ats"] != "workable":
+            continue
+        try:
+            got = treg.call("workable.account.jobs", params={"subdomain": entry["board"], "details": "true"})
+            yield entry, {"output": {"jobs": got.get("jobs") or []}}
+        except TregError as e:
+            yield entry, e
+
 def collect(db, treg, watchlist):
     found = new = 0
-    bodies = [{"ats": e["ats"], "board": e["board"], "limit": PAGE} for e in watchlist]
-    for entry, answer in zip(watchlist, treg.call_free_many("treg.companies.jobs", bodies)):
+    for entry, answer in listings(treg, watchlist):
         try:
             if isinstance(answer, TregError):
                 raise answer

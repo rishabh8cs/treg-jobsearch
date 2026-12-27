@@ -25,7 +25,7 @@
 Checking many job sites every day is slow, and most listings are a poor fit. This project does the searching and the first filtering, so you only read and apply.
 
 - **Three kinds of source:** company job boards, Hirebase and LinkedIn.
-- **Gurgaon and Delhi NCR first**, then the rest of India.
+- **AI roles first**, then data engineering roles. Within each role, Gurgaon and Delhi NCR first.
 - **Two separate scores:** how well you fit, and how far the job moves you into AI work.
 - **Grounded analysis:** missing skills, transferable skills and interview gaps, based only on your profile and the job text.
 - **No auto-apply:** you stay in control of every application.
@@ -86,7 +86,7 @@ An email with the digest, the same file on your Mac, and a notification. The dig
   <img src="docs/architecture.svg" alt="Architecture: job sources pass through Treg, are filtered and stored on the Mac, scored on Cloudflare, then delivered as a digest" width="900">
 </div>
 
-1. **Collect.** Read company boards for free, buy new jobs from Hirebase, and search LinkedIn. All job calls go through Treg.
+1. **Collect.** Read company boards for free, buy new jobs from Hirebase, and search LinkedIn. Job calls go through Treg, except LinkedIn when the free tool is set up (below).
 2. **Clean.** Keep India jobs, drop service and consulting firms, and keep one row per company, title and city. The company's own apply link replaces a LinkedIn link.
 3. **Check expiry.** Mark postings that have closed.
 4. **Score.** Cloudflare Clef answers two separate questions for every waiting job.
@@ -95,7 +95,7 @@ An email with the digest, the same file on your Mac, and a notification. The dig
 
 A failed source is logged and the others still run.
 
-Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Senior Data Engineer. Hirebase and company boards also match related titles such as LLM, RAG, GenAI and Data Platform Engineer.
+Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. This is also the priority order; Gurgaon/NCR comes first within each role. Hirebase and company boards also match related titles such as LLM, RAG, GenAI and Data Platform Engineer.
 
 ## Usage
 
@@ -122,8 +122,14 @@ watchlist:
 
 | Watchlist key | Meaning |
 |---|---|
-| `ats` | `greenhouse`, `lever`, `ashby` or `smartrecruiters` |
+| `ats` | `greenhouse`, `lever`, `ashby`, `smartrecruiters` or `workable` |
 | `board` | The company's name in its careers page URL |
+
+### Free LinkedIn search (optional)
+
+With [bun](https://bun.sh) installed, `linkedin_free` in `config.yaml` makes LinkedIn search and job details use a local tool instead of paid Treg calls. The tool is not in this repo: copy `src/` and `package.json` of the `linkedin-search` CLI (MIT, from ai-job-search) into `vendor/linkedin-search/`. Use full paths, so a scheduled run finds them.
+
+Treg is used when the tool gives no usable answer. After its first failure the tool stays off for the rest of the run, and the digest says so. It reads LinkedIn's public pages from your own machine. LinkedIn's terms forbid automated access and it may block you.
 
 `profile.md` has four sections: Skills, Production experience, Project experience and Learning. Scores are only as good as this file. Do not put your name, phone, email or salary in it.
 

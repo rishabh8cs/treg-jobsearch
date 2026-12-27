@@ -6,23 +6,29 @@ from src import filters
 from src.titles import GROUPS, ROLES
 
 RANK = {"board": 0, "hirebase": 1, "linkedin": 2}  # lower is the better apply link
-ENGINEERING = {"engineer", "engineering", "developer", "scientist", "architect", "sde", "swe", "mts"}
+DATA_ENGINEER = r"\bdata engineer(s|ing)?\b"
+ENGINEERING = {"engineer", "engineers", "engineering", "developer", "scientist", "architect", "sde", "swe", "mts"}
 
 def words(text):
     return set(re.findall(r"[a-z0-9]+", (text or "").lower()))
 
 def role(title):
     """The role a title counts towards, or None. Whole words; most specific group first."""
-    have = words(title)
+    have, plain = words(title), " ".join(re.findall(r"[a-z0-9]+", (title or "").lower()))
     if not have & ENGINEERING:
         return None
     if {"applied", "ai", "engineer"} <= have:
         return "Applied AI Engineer"
-    for group in ("AI Data Engineer", "Senior Data Engineer", "AI Engineer"):
-        if group == "AI Data Engineer" and not re.search(r"\bdata (engineer|engineering|platform)\b", title.lower()):
-            continue  # "AI" and "data" far apart in a title do not make it a data role
-        if any(words(t) <= have for t in GROUPS[group]):
-            return group
+    if re.search(r"\b(ai|ml|machine learning) (engineer|developer)", plain):
+        return "AI Engineer"  # said outright, so a data team or domain in the title does not lower it
+    if re.search(r"\bdata (engineer|engineering|platform)", plain):  # "AI" and "data" far apart do not count
+        singular = {"engineer" if w in ("engineers", "engineering") else w for w in have}
+        if any(words(t) <= singular for t in GROUPS["AI Data Engineer"]):
+            return "AI Data Engineer"
+    if re.search(DATA_ENGINEER, plain) or any(words(t) <= have for t in ("Big Data", "Spark", "Data Platform Engineer")):
+        return "Data Engineer"
+    if any(words(t) <= have for t in GROUPS["AI Engineer"]):
+        return "AI Engineer"
     return None
 
 def india(location):

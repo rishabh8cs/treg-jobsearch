@@ -13,3 +13,5 @@ __pycache__/
 .DS_Store
 # local notes, never committed
 *.local.md
+# local copy of a third-party LinkedIn tool, never committed
+vendor/

@@ -58,7 +58,7 @@ class RunTest(unittest.TestCase):
     def test_dry_run_is_free_and_writes_nothing(self):
         self.assertEqual(self.run_it(["--dry-run"]), 0)
         self.assertTrue(all(url.endswith(":free") for url in self.seen))
-        self.assertEqual(len(self.seen), 20)
+        self.assertEqual(len(self.seen), 21)
         self.assertTrue(all("hirebase.jobs.search.count" in url for url in self.seen))
         self.assertFalse((self.root / "data").exists())
         self.assertEqual(self.notes, [])

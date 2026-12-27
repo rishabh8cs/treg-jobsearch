@@ -34,6 +34,8 @@ def is_india(location):
     if re.search(r"\bindia\b", text):
         return True
     parts = [p.strip() for p in text.split(",") if p.strip()]
+    if parts:
+        parts[0] = re.sub(r"^greater | area$", "", parts[0]) if parts[0].startswith("greater ") else parts[0]
     if not parts or parts[0] not in CITIES:
         return False
     return len(parts) == 1 or any(p in STATES for p in parts[1:])

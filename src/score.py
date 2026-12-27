@@ -18,13 +18,14 @@ QUESTIONS = {
                       "criteria": ["Not at all", "A little", "Somewhat", "Substantially", "Core AI role"]},
 }
 
-def fetch_details(db, treg, limit=40):
-    """Get descriptions for new jobs, NCR and earlier roles first."""
-    jobs = db.con.execute("select * from jobs where status='new' and source='linkedin' order by ncr desc, role_rank, id limit ?",
+def fetch_details(db, treg, limit=40, free=None):
+    """Get descriptions for new jobs, earlier roles first, then NCR."""
+    jobs = db.con.execute("select * from jobs where status='new' and source='linkedin' order by role_rank, ncr desc, id limit ?",
                           (limit,)).fetchall()
     for job in jobs:
         try:
-            answer = treg.call("harvestapi.linkedin.job.get", params={"jobId": job["source_id"]})
+            answer = ((free.detail(job["source_id"]) if free else None)
+                      or treg.call("harvestapi.linkedin.job.get", params={"jobId": job["source_id"]}))
         except BudgetExceeded as e:
             DETAILS.warning("stopped early: %s", e)
             break
@@ -65,12 +66,12 @@ def ask(cf, profile, job, holdback=0):
     return scores
 
 def score_pending(db, cf, profile):
-    """Score waiting jobs, oldest first, until the neuron stop. Returns the scored ids."""
+    """Score waiting jobs, AI roles first, until the neuron stop. Returns the scored ids."""
     used = db.con.execute("select coalesce(sum(amount),0) from ledger where service='neurons' and day=? and note=?",
                           (db.day("neurons"), LLAMA)).fetchone()[0]
     holdback = max(0, LLAMA_HOLDBACK - used)
     jobs = db.con.execute("select * from jobs where status='pending' and expired_at is null"
-                          " order by substr(first_seen,1,10), ncr desc, role_rank, id").fetchall()
+                          " order by role_rank, ncr desc, substr(first_seen,1,10), id").fetchall()
     done, failures = [], 0
     for job in jobs:
         try:

@@ -53,11 +53,29 @@ class NormalizeTest(Base):
     def test_roles_need_whole_words_and_an_engineering_word(self):
         self.assertEqual(normalize.role("Senior AI Data Engineer"), "AI Data Engineer")
         self.assertEqual(normalize.role("Applied AI Engineer II"), "Applied AI Engineer")
-        self.assertEqual(normalize.role("Data Engineer III"), "Senior Data Engineer")
+        self.assertEqual(normalize.role("Data Engineer III"), "Data Engineer")
         self.assertEqual(normalize.role("LLM Developer"), "AI Engineer")
         self.assertIsNone(normalize.role("Storage Engineer"))
-        self.assertEqual(normalize.role("Engineer - Agentic AI and Big Data"), "Senior Data Engineer")
+        self.assertEqual(normalize.role("Engineer - Agentic AI and Big Data"), "Data Engineer")
         self.assertIsNone(normalize.role("Account Director - Agentic AI Sales"))
+
+    def test_every_data_engineer_title_counts(self):
+        for title in ("Data Engineer", "Lead Data Engineer", "Data Engineers", "Manager, Data Engineering"):
+            self.assertEqual(normalize.role(title), "Data Engineer", title)
+        self.assertEqual(normalize.role("Data Engineer - GenAI"), "AI Data Engineer")
+        self.assertIsNone(normalize.role("Data Center Engineer"))
+
+    def test_ai_roles_outrank_data_roles(self):
+        self.assertEqual(normalize.role("AI Engineer - Data Science"), "AI Engineer")
+        self.assertEqual(normalize.role("Senior AI Engineer, Data Engineering"), "AI Engineer")
+
+    def test_ml_and_developer_titles_are_ai_roles(self):
+        for title in ("ML Engineer", "AI Developer", "Gen AI Developer", "Machine Learning Developer"):
+            self.assertEqual(normalize.role(title), "AI Engineer", title)
+
+    def test_ai_data_titles_with_plural_or_ing_stay_ai_data(self):
+        for title in ("AI Data Engineers", "AI Data Engineering Lead", "Data Engineering & AI/ML Architect"):
+            self.assertEqual(normalize.role(title), "AI Data Engineer", title)
 
     def test_india_locations(self):
         self.assertEqual(normalize.india("London; Bangalore, Karnataka"), "Bengaluru, India")
@@ -162,7 +180,7 @@ class BoardsTest(Base):
         self.assertEqual((found, new), (4, 4))
         got = {r["company"]: (r["role"], r["location"], r["description"], r["url"], r["status"]) for r in self.rows()}
         self.assertEqual(got["Acme"], ("AI Engineer", "Bengaluru, India", "Ship", "https://acme.com/careers/1", "pending"))
-        self.assertEqual(got["Paytm"][:3], ("Senior Data Engineer", "Noida, India", "Spark Needs SQL"))
+        self.assertEqual(got["Paytm"][:3], ("Data Engineer", "Noida, India", "Spark Needs SQL"))
         self.assertEqual(got["Sarvam"][2], "Train")
         self.assertEqual(got["Swiggy"][1:4], ("Gurugram, India", "Models", "https://jobs.smartrecruiters.com/Swiggy/s1"))
         self.assertTrue(all(c[3].split("?")[0].endswith(":free") for c in fake.calls))
@@ -227,6 +245,8 @@ class BoardsTest(Base):
 class HirebaseTest(Base):
     def fake(self, ncr):
         def search(p, b):
+            if "Data Engineer" in b["job_titles"]:
+                return reply({"jobs": [], "total_count": 0}, 0)
             cities = {g["city"] for g in b["geo_locations"]}
             jobs = ncr if "Gurugram" in cities else [hb_job(99, city="Pune", company="Beta")]
             return reply({"jobs": jobs[:b["limit"]], "total_count": 36}, len(jobs[:b["limit"]]) * 1750)
@@ -236,7 +256,7 @@ class HirebaseTest(Base):
         ncr = [hb_job(1), hb_job(2, company="Genpact"), hb_job(3, company="Gamma", recruiter_agency=True)]
         fake = self.fake(ncr)
         self.assertEqual(hirebase.collect(self.db, Treg(self.db, "t", fake), 10), (4, 4))
-        first, second = [c[2] for c in fake.calls]
+        first, second = [c[2] for c in fake.calls[:2]]
         self.assertEqual((first["limit"], second["limit"], first["days_ago"]), (10, 7, 7))
         self.assertEqual(first["exclude_job_board"], ["linkedin"])
         self.assertEqual(first["return_raw_description"], "true")
@@ -262,6 +282,23 @@ class HirebaseTest(Base):
         hirebase.collect(self.db, Treg(self.db, "t", later), 10)
         self.assertEqual(later.calls[0][2]["ingested_after"], NOW.isoformat())
         self.assertIn("days_ago", later.calls[1][2])
+
+    def test_ai_titles_are_bought_first_and_each_tier_keeps_its_own_date(self):
+        self.db.set("hirebase_since_NCR", "2026-12-01")
+        self.db.set("hirebase_since_metros", "2026-12-01")
+        fake = Fake(hirebase_jobs_search=lambda p, b: reply({"jobs": [], "total_count": 0}, 0))
+        hirebase.collect(self.db, Treg(self.db, "t", fake), 10)
+        bodies = [c[2] for c in fake.calls]
+        self.assertEqual(["Data Engineer" in b["job_titles"] for b in bodies], [False, False, True, True])
+        self.assertIn("AI Engineer", bodies[0]["job_titles"])
+        self.assertIn("AI Data Engineer", bodies[0]["job_titles"])
+        self.assertEqual({b["ingested_after"] for b in bodies}, {"2026-12-01"})
+
+    def test_data_titles_wait_when_ai_titles_use_the_whole_limit(self):
+        fake = self.fake([hb_job(n) for n in range(1, 4)])
+        hirebase.collect(self.db, Treg(self.db, "t", fake), 3)
+        self.assertEqual(len(fake.calls), 1)
+        self.assertIsNone(self.db.get("hirebase_since_data_NCR"))
 
     def test_ncr_location_wins_and_third_party_agency_is_rejected(self):
         row = hb_job(1, company_data={"is_3rd_party_agency": "True"})
@@ -342,7 +379,7 @@ class RunSourcesTest(Base):
         path = self.root / "data" / "digest-2026-12-26_1530.md"
         text = path.read_text()
         self.assertIn("https://acme.wd1.myworkdayjobs.com/job/1", text)
-        self.assertRegex(text, r"- hirebase: found 2, new 1, cost \$0\.0035")
+        self.assertRegex(text, r"- hirebase: found 4, new 1, cost \$0\.0070")
         self.assertEqual({c[0] for c in self.fake.calls}, {"treg.companies.jobs", "hirebase.jobs.search"})
         self.assertEqual(self.mail[0]["to"], "a@b.c")
         self.assertIn("accepted by Cloudflare", log)
@@ -356,3 +393,62 @@ class RunSourcesTest(Base):
         self.assertIn("WARNING mail", log)
         self.assertTrue((self.root / "data" / "digest-2026-12-26_1530.md").exists())
         self.assertTrue(any("email failed" in n for n in notes))
+
+def wk_job(code="AB1", title="AI Engineer", country="India", cc="IN", city="Noida", **extra):
+    return {"shortcode": code, "title": title, "country": country, "city": city,
+            "url": f"https://apply.workable.com/j/{code}", "description": "<p>Build &amp; ship</p>",
+            "locations": [{"country": country, "countryCode": cc, "city": city}], **extra}
+
+class DuplicateRowTest(Base):
+    def test_second_greenhouse_copy_is_tried_when_the_first_has_no_detail(self):
+        rows = [{"id": i, "title": "AI Engineer", "location": {"name": "Noida"}} for i in (1, 2)]
+        fake = Fake(treg_companies_jobs=lambda p, b: board(rows),
+                    greenhouse_companies_jobs_detail=lambda p, b: reply({}, status=404) if p["job_id"] == "1"
+                    else reply({"content": "Build", "absolute_url": "https://x.example/2"}))
+        watch = [{"name": "Acme", "ats": "greenhouse", "board": "acme"}]
+        self.assertEqual(boards.collect(self.db, Treg(self.db, "t", fake), watch), (1, 1))
+        self.assertEqual(self.rows()[0]["source_id"], "2")
+
+class WorkableTest(Base):
+    watch = [{"name": "Acme", "ats": "workable", "board": "acme"}]
+
+    def collect(self, *rows):
+        self.fake = Fake(workable_account_jobs=lambda p, b: reply({"jobs": list(rows)}))
+        return boards.collect(self.db, Treg(self.db, "t", self.fake, free_only=True), self.watch)
+
+    def test_india_job_is_stored_with_description_from_one_free_call(self):
+        self.assertEqual(self.collect(wk_job()), (1, 1))
+        row = self.rows()[0]
+        self.assertEqual((row["source_id"], row["location"], row["url"], row["description"], row["status"]),
+                         ("AB1", "Noida, India", "https://apply.workable.com/j/AB1", "Build & ship", "pending"))
+        self.assertEqual([c[:2] for c in self.fake.calls],
+                         [("workable.account.jobs", {"subdomain": "acme", "details": "true"})])
+
+    def test_indian_city_name_abroad_is_ignored(self):
+        self.assertEqual(self.collect(wk_job(country="Pakistan", cc="PK", city="Hyderabad")), (0, 0))
+
+    def test_india_in_the_locations_list_counts_once(self):
+        places = [{"country": "France", "countryCode": "FR", "city": "Paris"},
+                  {"country": "India", "countryCode": "IN", "city": "Gurgaon"}]
+        abroad = wk_job(country="France", cc="FR", city="Paris", locations=places)
+        here = wk_job(city="Gurgaon", locations=places)
+        self.assertEqual(self.collect(abroad, here), (1, 1))
+        self.assertEqual(self.rows()[0]["location"], "Gurugram, India")
+
+    def test_missing_description_rejects_the_job_without_another_call(self):
+        self.collect(wk_job(description=None))
+        self.assertEqual(self.rows()[0]["reject_reason"], "no description available")
+        self.assertEqual(len(self.fake.calls), 1)
+
+    def test_job_that_left_a_large_board_expires_without_job_calls(self):
+        self.collect(wk_job())
+        self.collect(*[wk_job(f"X{i}", "Accountant") for i in range(120)])
+        self.assertIsNotNone(self.rows()[0]["expired_at"])
+        self.assertEqual(len(self.fake.calls), 1)
+
+    def test_one_failing_board_does_not_stop_the_next(self):
+        self.watch = [{"name": "Gone", "ats": "workable", "board": "gone"}] + WorkableTest.watch
+        fake = Fake(workable_account_jobs=lambda p, b: reply({}, status=404) if p["subdomain"] == "gone"
+                    else reply({"jobs": [wk_job()]}))
+        self.assertEqual(boards.collect(self.db, Treg(self.db, "t", fake), self.watch), (1, 1))
+

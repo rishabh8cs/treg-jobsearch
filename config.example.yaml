@@ -9,6 +9,11 @@ email:
   from: jobs@your-domain.example
   to: you@example.com
 
+# Optional: free LinkedIn search and details (needs bun). Full paths.
+# linkedin_free:
+#   bun: /Users/you/.bun/bin/bun
+#   cli: /Users/you/treg-jobsearch/vendor/linkedin-search/src/cli.ts
+
 # Company job boards, read free. ats and board come from the careers page URL.
 watchlist:
   - {name: "Databricks", ats: greenhouse, board: databricks}
