@@ -106,6 +106,18 @@ Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Da
 | `--sources new` | Skips LinkedIn. |
 | `--treg-limit 0.10` | Hard stop in USD for this run. |
 
+## Tailor a resume for a job
+
+Each digest line starts with a job number, such as `#259`. In a terminal, from any folder:
+
+```bash
+tailor 259
+```
+
+This uses the separate, private `ai-job-search` project on the same Mac. It reads the saved posting from this project, calls Claude to rewrite and review, and saves the PDF to `~/Downloads/tailored-resumes/`. Nothing is sent or applied.
+
+Changes are logged in [RELEASES.md](RELEASES.md).
+
 ## Configuration
 
 `config.yaml` holds your settings and is ignored by git.
