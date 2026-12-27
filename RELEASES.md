@@ -1,6 +1,6 @@
 # Release log
 
-Commit by commit, newest first. `main` is at `da78ed0`; later commits are on `fresh-jobs-and-limits`, not yet merged.
+Commit by commit, newest first. All of these are merged into `main`.
 
 ## 68bbcc8 (2026-12-27): README and release log
 - README describes job numbers and `tailor <number>`.
@@ -44,18 +44,18 @@ Commit by commit, newest first. `main` is at `da78ed0`; later commits are on `fr
 - `tailor` uses Claude Opus and writes from the whole profile under the project's CV rules, with a fit check and a second review.
 - Headline follows the job title, without team suffixes or "in production".
 - Employers, dates, education, languages and certifications are fixed by Python. About 60,000 tokens per resume.
-- Pushed on branch `add-tailor-command`.
+- Pushed and merged into `master`.
 
 ### 46d46bd (2026-12-27): README
 - Describes how `/tailor` works.
-- Pushed on branch `add-tailor-command`.
+- Pushed and merged into `master`.
 
 ### b9dc2df (2026-12-27): Script-based tailoring
 - `tools/tailor.py` and the `tailor <number>` terminal command: Python does the loading, checks and PDF, Claude only rewrites and reviews.
 - `/tailor` runs that script. README lists it.
 - Also saves the profile, CV variants, cover letters, contacts list and LinkedIn search skill.
-- Pushed on branch `add-tailor-command`.
+- Pushed and merged into `master`.
 
 ### 532c583 (2026-12-27): `/tailor` command
 - First version of `/tailor <job number>`, using the full `/apply` steps.
-- Pushed on branch `add-tailor-command`.
+- Pushed and merged into `master`.
