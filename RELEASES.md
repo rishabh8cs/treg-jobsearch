@@ -40,6 +40,12 @@ Commit by commit, newest first. `main` is at `da78ed0`; later commits are on `fr
 
 ## Related: resume tailoring (`ai-job-search` repository)
 
+### fb4f44b (2026-12-27): Fuller tailoring
+- `tailor` uses Claude Opus and writes from the whole profile under the project's CV rules, with a fit check and a second review.
+- Headline follows the job title, without team suffixes or "in production".
+- Employers, dates, education, languages and certifications are fixed by Python. About 60,000 tokens per resume.
+- Pushed on branch `add-tailor-command`.
+
 ### 46d46bd (2026-12-27): README
 - Describes how `/tailor` works.
 - Pushed on branch `add-tailor-command`.
