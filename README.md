@@ -25,7 +25,7 @@
 Checking many job sites every day is slow, and most listings are a poor fit. This project does the searching and the first filtering, so you only read and apply.
 
 - **Three kinds of source:** company job boards, Hirebase and LinkedIn.
-- **AI roles first**, then data engineering roles. Within each role, Gurgaon and Delhi NCR first.
+- **Gurugram first**, then Delhi NCR, then other places. Within each place, AI roles before data engineering roles.
 - **Two separate scores:** how well you fit, and how far the job moves you into AI work.
 - **Grounded analysis:** missing skills, transferable skills and interview gaps, based only on your profile and the job text.
 - **No auto-apply:** you stay in control of every application.
@@ -95,7 +95,7 @@ An email with the digest, the same file on your Mac, and a notification. The dig
 
 A failed source is logged and the others still run.
 
-Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. With the free LinkedIn tool, extra terms (GenAI, RAG, PySpark, Lead, Staff, Data Platform, Big Data, Kafka) are searched too, one page each. Jobs with a matching title are fetched and scored first. Jobs posted more than 3 days ago are left out (`MAX_AGE_DAYS`); without a date, the day first seen counts. Jobs with ML in the title are listed last in the digest. This is also the priority order; Gurgaon/NCR comes first within each role. Hirebase and company boards also match related titles such as LLM, RAG, GenAI and Data Platform Engineer.
+Roles searched, in order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. With the free LinkedIn tool, extra terms (GenAI, RAG, PySpark, Lead, Staff, Data Platform, Big Data, Kafka) are searched too, one page each. Jobs with a matching title are fetched and scored first. Jobs posted more than 3 days ago are left out (`MAX_AGE_DAYS`); without a date, the day first seen counts. Gurugram jobs come first, then the rest of Delhi NCR, then other places, both in the digest and when fetching and scoring. Jobs with ML in the title are listed last in the digest. Each job has a number; `python -m src.show 214` prints its saved posting. This is also the priority order; Gurgaon/NCR comes first within each role. Hirebase and company boards also match related titles such as LLM, RAG, GenAI and Data Platform Engineer.
 
 ## Usage
 

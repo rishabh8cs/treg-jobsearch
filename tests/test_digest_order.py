@@ -16,7 +16,7 @@ class MlLastTest(unittest.TestCase):
                                 "url": "u"}], "AI Engineer", 0)
         db.con.execute("update jobs set status='scored', match_score=1, ai_score=1, scored_at=?", (db.now(),))
         text = digest.render(db, "2026-12-26", [], [])
-        order = [line.split("**")[1] for line in text.splitlines() if line.startswith("- **")]
+        order = [line.split("**")[1] for line in text.splitlines() if line.startswith("- #")]
         self.assertEqual(set(order[-3:]), {"AI/ML Engineer", "Machine Learning Engineer", "MLOps Engineer"})
         self.assertEqual(len(order), 6)
         self.assertGreater(text.index("## ML roles"), text.index("Data / ML Engineer"))

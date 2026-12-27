@@ -21,8 +21,8 @@ QUESTIONS = {
 }
 
 def matching_first(jobs):
-    """Jobs whose own title is one of the roles go first; the sort keeps the rest of the order."""
-    return sorted(jobs, key=lambda job: normalize.role(job["title"]) is None)
+    """Jobs whose own title is one of the roles go first, then Gurugram, NCR, elsewhere; the rest keeps its order."""
+    return sorted(jobs, key=lambda job: (normalize.role(job["title"]) is None, filters.tier(job["location"])))
 
 def drop_old(db):
     """Reject waiting jobs posted over MAX_AGE_DAYS ago; without a date, the day first seen counts."""

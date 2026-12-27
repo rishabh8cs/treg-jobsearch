@@ -57,6 +57,14 @@ def is_ncr(location):
     text = " " + (location or "").lower()
     return any(name in text for name in NCR)
 
+TIERS = ("Gurugram", "Delhi NCR", "Other locations")  # priority order
+
+def tier(location):
+    text = (location or "").lower()
+    if "gurugram" in text or "gurgaon" in text:
+        return 0
+    return 1 if is_ncr(location) else 2
+
 def dedupe_key(company, title, location):
     name = " ".join(re.sub(SUFFIXES, " ", clean(company)).split()) or clean(company)
     return f"{name}|{clean(title)}|{city(location)}"

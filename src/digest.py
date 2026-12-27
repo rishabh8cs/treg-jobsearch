@@ -4,6 +4,7 @@ import re
 import subprocess
 from urllib.parse import urlsplit
 
+from src import filters
 from src.db import NEURON_DAY
 
 def safe(text):
@@ -27,12 +28,13 @@ def render(db, date, problems, expired, sources=None):
                           " where status='scored' and expired_at is null and substr(scored_at,1,10)=?"
                           " order by role_rank, match_score desc, ai_score desc", (db.day("neurons"),)).fetchall()
     role = None
-    for job in sorted(jobs, key=lambda job: is_ml(job["title"])):  # ML last; the rest keeps its order
-        heading = "ML roles" if is_ml(job["title"]) else job["role"]
+    # Gurugram, then NCR, then elsewhere; ML after all of them. Within a place the role order stays.
+    for job in sorted(jobs, key=lambda job: (is_ml(job["title"]), filters.tier(job["location"]))):
+        heading = "ML roles" if is_ml(job["title"]) else filters.TIERS[filters.tier(job["location"])]
         if heading != role:
             role = heading
             lines += ["", f"## {role}"]
-        lines.append(f"- **{safe(job['title'])}**, {safe(job['company'])}, {safe(job['location'])}"
+        lines.append(f"- #{job['id']} **{safe(job['title'])}**, {safe(job['company'])}, {safe(job['location'])}"
                      f"{' (NCR)' if job['ncr'] else ''}: match {job['match_score']:.1f},"
                      f" AI transition {job['ai_score']:.1f}, via {job['source']}. Apply: {link(job['url'])}")
         data = json.loads(job["data"]) if job["data"] else {}
