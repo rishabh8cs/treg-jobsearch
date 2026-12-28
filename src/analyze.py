@@ -62,7 +62,9 @@ LOG = log.get("analyze")
 
 def run(db, cf, profile):
     analysed = 0
-    for job in top_jobs(db):
+    jobs = top_jobs(db)
+    for number, job in enumerate(jobs, 1):
+        LOG.info("analysing %d/%d", number, len(jobs))
         text = f"PROFILE:\n{profile}\n\nJOB:\n{job['title']} at {job['company']}\n{(job['description'] or '')[:8000]}"
         payload = {"messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
                    "max_tokens": 900, "temperature": 0,

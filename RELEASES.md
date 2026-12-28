@@ -2,6 +2,12 @@
 
 Commit by commit, newest first. All of these are merged into `main`.
 
+## 630a901 (2026-12-28): Faster daily run, start notice, progress logs
+- Hirebase jobs are no longer checked for closure: its feed covers all of Hirebase and delayed the run by 1h43m.
+- A short mail is sent when a run starts.
+- The log shows the step (1/5 to 5/5) and counts within it.
+- Files: `src/run_daily.py`, `src/hirebase.py`, `src/mailer.py`, `src/treg.py`, `src/score.py`, `src/analyze.py`, docs and tests.
+
 ## 68bbcc8 (2026-12-27): README and release log
 - README describes job numbers and `tailor <number>`.
 - This release log is committed in the commit after it.

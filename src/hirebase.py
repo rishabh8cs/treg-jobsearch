@@ -1,6 +1,4 @@
 """Hirebase: the one paid source besides LinkedIn. Delhi NCR is bought first."""
-import time
-from datetime import timedelta
 
 from src import filters, log, normalize
 from src.titles import GROUPS
@@ -53,27 +51,3 @@ def collect(db, treg, limit):
             LOG.info("%s %s: fetched %d of %s", tier, name, len(rows), answer.get("total_count"))
             db.set(f"hirebase_since_{tier}_{name}", started)  # saved per group: a paid group is never bought twice
     return found, new
-
-def expire(db, treg, pause=time.sleep):
-    """Match the free closed-jobs feed against ours. Returns the newly expired jobs."""
-    open_jobs = {j["source_id"]: j for j in db.con.execute(
-        "select * from jobs where source='hirebase' and status in ('pending','scored') and expired_at is null")}
-    stale = (db.clock() - timedelta(days=1)).isoformat()
-    if not any(j["last_checked"] < stale for j in open_jobs.values()):
-        return []
-    oldest = (db.clock() - timedelta(days=13)).date().isoformat()  # the feed keeps 14 days
-    since = max(db.get("hirebase_expiry") or oldest, oldest)
-    started, page, pages, expired = db.clock().date().isoformat(), 1, 1, []
-    while page <= pages:
-        answer = treg.call("hirebase.jobs.expired", params={"since": since, "page": page, "limit": 1000})
-        pages = answer.get("total_pages") or 0
-        for row in answer.get("jobs") or []:
-            job = open_jobs.pop(row.get("_id"), None)
-            if job:
-                db.con.execute("update jobs set expired_at=? where id=?", (db.now(), job["id"]))
-                expired.append(job)
-        page += 1
-        pause(0.7)  # the feed allows 100 requests a minute
-    db.set("hirebase_expiry", started)
-    db.con.executemany("update jobs set last_checked=? where id=?", [(db.now(), j["id"]) for j in open_jobs.values()])
-    return expired
