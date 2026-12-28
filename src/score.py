@@ -36,7 +36,9 @@ def fetch_details(db, treg, limit=100, free=None):
     drop_old(db)
     jobs = matching_first(db.con.execute(
         "select * from jobs where status='new' and source='linkedin' order by role_rank, ncr desc, id").fetchall())[:limit]
-    for job in jobs:
+    for number, job in enumerate(jobs, 1):
+        if number % 10 == 1 or number == len(jobs):
+            DETAILS.info("fetching details %d/%d", number, len(jobs))
         try:
             answer = ((free.detail(job["source_id"]) if free else None)
                       or treg.call("harvestapi.linkedin.job.get", params={"jobId": job["source_id"]}))

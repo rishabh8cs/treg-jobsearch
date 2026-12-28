@@ -1,16 +1,18 @@
-"""Email the digest to one fixed address through Cloudflare. The only message this project sends."""
+"""Email the start notice and the digest to one fixed address through Cloudflare. Nothing else is sent."""
 import base64
 import json
 
 class MailError(Exception):
     pass
 
-def send(token, account, transport, email, subject, path):
+def send(token, account, transport, email, subject, path=None, text=None):
     """Return 'delivered' or 'queued'."""
-    content = path.read_bytes()
-    body = {"from": email["from"], "to": email["to"], "subject": subject, "text": content.decode(),
-            "attachments": [{"content": base64.b64encode(content).decode(), "filename": path.name,
-                             "type": "text/markdown", "disposition": "attachment"}]}
+    body = {"from": email["from"], "to": email["to"], "subject": subject, "text": text}
+    if path:
+        content = path.read_bytes()
+        body["text"] = content.decode()
+        body["attachments"] = [{"content": base64.b64encode(content).decode(), "filename": path.name,
+                                "type": "text/markdown", "disposition": "attachment"}]
     try:
         status, _, raw = transport(
             "POST", f"https://api.cloudflare.com/client/v4/accounts/{account}/email/sending/send",

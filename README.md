@@ -88,10 +88,12 @@ An email with the digest, the same file on your Mac, and a notification. The dig
 
 1. **Collect.** Read company boards for free, buy new jobs from Hirebase, and search LinkedIn. Job calls go through Treg, except LinkedIn when the free tool is set up (below).
 2. **Clean.** Keep India jobs, drop service and consulting firms, and keep one row per company, title and city. The company's own apply link replaces a LinkedIn link.
-3. **Check expiry.** Mark postings that have closed.
+3. **Check expiry.** Mark company-board and LinkedIn postings that have closed. Hirebase jobs are not checked: its closed-jobs feed covers all of Hirebase and takes hours to read.
 4. **Score.** Cloudflare Clef answers two separate questions for every waiting job.
 5. **Explain.** Llama analyses the top 5 new jobs per role. It never changes a score.
 6. **Deliver.** Write the digest, email it and show a notification.
+
+A short mail is also sent when a run starts. To follow a run: `tail -f logs/run-$(date +%F).log`. The log shows the step (1/5 to 5/5) and counts within it.
 
 A failed source is logged and the others still run.
 

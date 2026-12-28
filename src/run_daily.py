@@ -73,7 +73,8 @@ def collect(db, treg, settings, which):
     if which == "all":
         steps.append(("linkedin", lambda: linkedin(db, treg, problems, free)))
     try:
-        for name, step in steps:
+        for number, (name, step) in enumerate(steps, 1):
+            RUN.info("source %d/%d: %s", number, len(steps), name)
             before = db.spent("treg")
             try:
                 found, new = step()
@@ -87,14 +88,14 @@ def collect(db, treg, settings, which):
                     raise
                 SEARCH.warning("source failed: %s: %s", name, e)
                 problems.append(f"{name} failed: {e}")
-        for name, check in (("linkedin", (lambda: expiry.recheck(db, treg, free=free)) if which == "all" else None),
-                            ("hirebase", lambda: hirebase.expire(db, treg))):
+        RUN.info("step 2/5 check for closed jobs")
+        if which == "all":
             try:
-                expired += check() if check else []
+                expired = expiry.recheck(db, treg, free=free)
             except (BudgetExceeded, TregError) as e:
                 if getattr(e, "status", None) in (401, 403):
                     raise
-                log.get("expiry").warning("%s expiry check skipped: %s", name, e)
+                log.get("expiry").warning("linkedin expiry check skipped: %s", e)
         log.get("expiry").info("newly expired: %d", len(expired))
     except TregError as e:
         SEARCH.warning("Treg refused the run, sources skipped: %s", e)
@@ -110,6 +111,21 @@ def dry_run(root, clock, secrets, treg_transport):
     report_spend(Db(path if path.exists() else ":memory:", clock))
     return 1 if failed else 0
 
+def notify_start(settings, account, cf_transport, email_token, clock):
+    """A short mail so the owner knows the run began. A failure never stops the run."""
+    if not settings.get("email"):
+        return
+    now = clock().astimezone(IST)
+    text = (f"The job search started at {now:%H:%M} IST.\n\n"
+            f"Follow it on your Mac:\ntail -f ~/treg-jobsearch/logs/run-{now:%Y-%m-%d}.log\n")
+    try:
+        token = email_token()
+        log.mask(token)
+        state = mailer.send(token, account, cf_transport, settings["email"], f"Job search started {now:%H:%M}", text=text)
+        MAIL.info("start notice accepted by Cloudflare: %s", state)
+    except (config.MissingSecret, mailer.MailError) as e:
+        MAIL.warning("start notice not emailed: %s", e)
+
 def daily(args, root, clock, secrets, treg_transport, cf_transport, notify, email_token):
     treg_token, cf_token, account = secrets()
     log.mask(treg_token, cf_token)
@@ -119,6 +135,8 @@ def daily(args, root, clock, secrets, treg_transport, cf_transport, notify, emai
     settings = config.load(root)
     limit = None if args.treg_limit is None else round(args.treg_limit * 1_000_000)
     treg = Treg(db, treg_token, treg_transport, run_limit=limit)
+    notify_start(settings, account, cf_transport, email_token, clock)
+    RUN.info("step 1/5 search and fetch job details")
     problems, expired, stats = collect(db, treg, settings, args.sources)
     added = sum(new for _, new, _ in stats.values() if new != "?")
     for name, (found, new, cost) in stats.items():
@@ -130,13 +148,16 @@ def daily(args, root, clock, secrets, treg_transport, cf_transport, notify, emai
     SAVE.info("new jobs saved: %d", added)
     scored = []
     try:
+        RUN.info("step 3/5 score jobs")
         facts = profile.load(root / "profile.md")
         cf = Cloudflare(db, cf_token, account, cf_transport)
         scored = score.score_pending(db, cf, facts)
+        RUN.info("step 4/5 analyse top jobs")
         analyze.run(db, cf, facts)
     except (profile.EmptyProfile, FileNotFoundError) as e:
         RUN.warning("scoring skipped: %s", type(e).__name__)
         problems.append(f"Nothing scored: {e}")
+    RUN.info("step 5/5 write and email the digest")
     date = db.day()
     path = root / "data" / f"digest-{db.clock().astimezone(IST):%Y-%m-%d_%H%M}.md"
     path.write_text(digest.render(db, date, problems, expired, stats))

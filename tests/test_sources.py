@@ -307,18 +307,13 @@ class HirebaseTest(Base):
         self.assertEqual((job["location"], job["reason"]), ("Gurugram, India", "staffing or recruiting agency"))
         self.assertIn("name list", hirebase.parse(hb_job(2, company="Aivar Innovations"))["reason"])
 
-    def test_expired_feed_marks_only_our_ids_and_skips_when_nothing_is_old(self):
-        fake = Fake()
-        hirebase.expire(self.db, Treg(self.db, "t", fake))
-        self.assertEqual(fake.calls, [])
+    def test_daily_run_never_reads_the_closed_jobs_feed(self):
         self.add(source="hirebase", source_id="h1", url="https://x.example/1", description="d")
         self.now = NOW + timedelta(days=30)
-        def expired(p, b):
-            return reply({"jobs": [{"_id": "h1" if p["page"] == "2" else "zz"}], "total_pages": 2})
-        fake = Fake(hirebase_jobs_expired=expired)
-        self.assertEqual(len(hirebase.expire(self.db, Treg(self.db, "t", fake), pause=lambda s: None)), 1)
-        self.assertEqual(fake.calls[0][1]["since"], (self.now - timedelta(days=13)).date().isoformat())
-        self.assertIsNotNone(self.rows()[0]["expired_at"])
+        fake = self.fake([])
+        run_daily.collect(self.db, Treg(self.db, "t", fake), {"hirebase_limit": 10}, "new")
+        self.assertTrue(fake.calls)
+        self.assertEqual([c for c in fake.calls if "expired" in str(c[0])], [])
 
 class MailTest(Base):
     def test_sends_text_and_attachment_to_the_fixed_recipient(self):
@@ -381,7 +376,14 @@ class RunSourcesTest(Base):
         self.assertIn("https://acme.wd1.myworkdayjobs.com/job/1", text)
         self.assertRegex(text, r"- hirebase: found 4, new 1, cost \$0\.0070")
         self.assertEqual({c[0] for c in self.fake.calls}, {"treg.companies.jobs", "hirebase.jobs.search"})
-        self.assertEqual(self.mail[0]["to"], "a@b.c")
+        self.assertEqual([m["to"] for m in self.mail], ["a@b.c", "a@b.c"])
+        start, done = self.mail
+        self.assertIn("started", start["subject"])
+        self.assertIn("run-2026-12-26.log", start["text"])
+        self.assertNotIn("attachments", start)
+        self.assertIn("attachments", done)
+        for step in ("step 1/5", "step 2/5", "step 3/5", "step 4/5", "step 5/5"):
+            self.assertIn(step, log)
         self.assertIn("accepted by Cloudflare", log)
         self.assertNotIn("EMAILTOKEN", log)
 
