@@ -48,7 +48,7 @@ class RunTest(unittest.TestCase):
     def test_full_run_writes_digest_and_notifies(self):
         self.assertEqual(self.run_it(), 0)
         text = (self.root / "data" / "digest-2026-12-26_1530.md").read_text()
-        self.assertIn("match 3.0, AI transition 2.0", text)
+        self.assertIn("match 3.0/4, AI transition 2.0/4", text)
         self.assertIn("Kafka", text)
         self.assertNotIn("<b>", text)
         self.assertNotIn("](y)", text)

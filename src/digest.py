@@ -35,8 +35,8 @@ def render(db, date, problems, expired, sources=None):
             role = heading
             lines += ["", f"## {role}"]
         lines.append(f"- #{job['id']} **{safe(job['title'])}**, {safe(job['company'])}, {safe(job['location'])}"
-                     f"{' (NCR)' if job['ncr'] else ''}: match {job['match_score']:.1f},"
-                     f" AI transition {job['ai_score']:.1f}, via {job['source']}. Apply: {link(job['url'])}")
+                     f"{' (NCR)' if job['ncr'] else ''}: match {job['match_score']:.1f}/4,"
+                     f" AI transition {job['ai_score']:.1f}/4, via {job['source']}. Apply: {link(job['url'])}")
         data = json.loads(job["data"]) if job["data"] else {}
         if "fit" in data:
             skills = [f"{s['skill']} (from: {s['profile_quote']})" for s in data["transferable_skills"]]

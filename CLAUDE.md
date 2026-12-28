@@ -15,6 +15,7 @@ Flags: `--sources new` skips LinkedIn; `--treg-limit 0.10` is a hard stop for on
 - Sources: LinkedIn (four roles), Hirebase (paid, widened titles, AI titles bought before data titles, NCR bought first within each, only jobs newer than the last run), company boards in the watchlist (free routes only). No iCIMS, Jobvite or JazzHR.
 - Search order: AI Engineer, Applied AI Engineer, AI Data Engineer, Data Engineer. India only. Priority is this role order, then Gurgaon/NCR.
 - Dedupe on company + title + city. Keep rejected jobs with reasons. Skip service and consulting firms.
+- Reject entry level jobs before fetch and scoring: fresher, intern, trainee or graduate in the title, or an explicit `Experience: Fresher` / `0-2 years` line (`src/score.py`).
 - Score match and AI career transition value separately. Read skills from `profile.md`; never overstate AI experience.
 - Only jobs posted in the last 3 days (`MAX_AGE_DAYS` in `src/filters.py`); without a date, the day first seen counts.
 - Priority: Gurugram, then Delhi NCR, then other places (`filters.tier`); role order applies within each.

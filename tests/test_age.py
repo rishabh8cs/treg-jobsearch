@@ -36,6 +36,28 @@ class AgeTest(unittest.TestCase):
         self.assertEqual(self.status()["1"][0], "rejected")
         self.assertEqual(self.status()["2"][0], "new")
 
+    def test_fresher_and_intern_jobs_are_rejected_before_any_call(self):
+        rows = [dict(linkedin(str(n), "2026-12-26"), title=t) for n, t in enumerate(
+            ["Data Engineers (Fresher)", "Data Engineering Intern", "Graduate Engineer Trainee",
+             "Senior Data Engineer, Internal Tools", "Associate Data Engineer"])]
+        search.ingest(self.db, rows, "Data Engineer", 3)
+        score.drop_old(self.db)
+        status = self.status()
+        self.assertEqual([status[str(n)][0] for n in range(5)], ["rejected"] * 3 + ["new"] * 2)
+        self.assertEqual(status["0"][1], "entry level")
+
+    def test_a_description_that_asks_for_a_fresher_is_rejected(self):
+        search.ingest(self.db, [linkedin("1", "2026-12-26"), linkedin("2", "2026-12-26")], "Data Engineer", 3)
+        put = "update jobs set status='pending', description=? where source_id=?"
+        self.db.con.execute(put, ("Location: Pune\n\nExperience: Fresher\n", "1"))
+        self.db.con.execute(put, ("Experience: 5 years. You will mentor freshers and graduates.", "2"))
+        score.drop_old(self.db)
+        self.assertEqual(self.status()["1"], ("rejected", "entry level"))
+        self.assertEqual(self.status()["2"][0], "pending")
+        self.db.con.execute(put, ("Experience: 0–2 years", "2"))
+        score.drop_old(self.db)
+        self.assertEqual(self.status()["2"], ("rejected", "entry level"))
+
     def test_old_waiting_jobs_are_not_scored(self):
         search.ingest(self.db, [linkedin("1", "2026-12-20")], "Data Engineer", 3)
         self.db.con.execute("update jobs set status='pending', description='d'")
