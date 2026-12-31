@@ -1,6 +1,7 @@
 import unittest
 from datetime import datetime, timezone
-from src import filters, search, expiry
+from src import filters, score, search, expiry
+from src.db import Db
 from src.treg import TregError
 
 NOW = datetime(2026, 12, 26, tzinfo=timezone.utc)
@@ -36,6 +37,18 @@ class FilterTest(unittest.TestCase):
         self.assertTrue(filters.service_reason("BairesDev")); self.assertTrue(filters.service_reason("TP"))
         for product in ("Eyecare Labs", "Razorpay", "Hclone"):
             self.assertIsNone(filters.service_reason(product), product)
+
+class CadTest(unittest.TestCase):
+    def test_cad_jobs_are_rejected_from_every_source(self):
+        db = Db(":memory:", lambda: NOW)
+        titles = ["Design Engineer – AI-Driven CAD Automation", "AI CAD Automation Engineer", "AutoCAD Developer",
+                  "AI Engineer", "Data Engineer, Cadence Platform"]
+        for n, title in enumerate(titles):
+            search.ingest(db, [{"source_id": str(n), "title": title, "company": f"Co{n}", "location": "India",
+                                "url": "u"}], "AI Engineer", 0)
+        score.drop_old(db)
+        rejected = [r["title"] for r in db.con.execute("select title from jobs where status='rejected' order by id")]
+        self.assertEqual(rejected, titles[:3])
 
 class Stub:
     def __init__(self, *answers):
